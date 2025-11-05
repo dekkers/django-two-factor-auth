@@ -9,6 +9,7 @@ from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from .plugins.registry import registry
+from .signals import user_twofactor_failed
 from .utils import totp_digits
 
 
@@ -161,7 +162,12 @@ class AuthenticationTokenForm(OTPAuthenticationFormMixin, forms.Form):
         return device
 
     def clean(self):
-        self.clean_otp(self.user)
+        try:
+            self.clean_otp(self.user)
+        except forms.ValidationError:
+            user_twofactor_failed.send(sender=__name__, user=self.user)
+            raise
+
         return self.cleaned_data
 
 
